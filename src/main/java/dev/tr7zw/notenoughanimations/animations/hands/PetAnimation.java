@@ -18,7 +18,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -27,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 public class PetAnimation extends BasicAnimation {
 
     private Entity targetPet = null;
-    //    private double posDif = 0;
+    private double posDif = 0;
 
     @Override
     public boolean isEnabled() {
@@ -44,15 +43,13 @@ public class PetAnimation extends BasicAnimation {
         Vec3 vec32 = entity.getViewVector(1.0F);
         Vec3 vec33 = vec3.add(vec32.x * d, vec32.y * d, vec32.z * d);
         AABB aABB = entity.getBoundingBox().expandTowards(vec32.scale(d)).inflate(1.0D, 1.0D, 1.0D);
-        EntityHitResult entHit = ProjectileUtil.getEntityHitResult(entity, vec3, vec33, aABB, en -> (!en.isSpectator()),
-                d);
-        if (entHit != null && (entHit.getEntity().getType() == EntityTypes.WOLF
-                || entHit.getEntity().getType() == EntityTypes.CAT)) {
-            TamableAnimal pet = (TamableAnimal) entHit.getEntity();
+        EntityHitResult entHit = ProjectileUtil.getEntityHitResult(entity, vec3, vec33, aABB, en -> (!en.isSpectator()), d);
+        if (entHit != null && (entHit.getEntity() instanceof LivingEntity)) {
+            Entity pet = entHit.getEntity();
             double dif = pet.getY() - entity.getY();
-            if (Math.abs(dif) < 0.6) { // Making sure they are about on the same height
+            if (Math.abs(dif) <= 1.0) { // Making sure they are about on the same height
                 targetPet = pet;
-                //                posDif = dif;
+                posDif = dif;
                 return true;
             }
         }
@@ -74,14 +71,32 @@ public class PetAnimation extends BasicAnimation {
     }
 
     @Override
-    public void apply(AbstractClientPlayer entity, PlayerData data, PlayerModel model, BodyPart part, float delta,
-            float tickCounter) {
+    public void apply(AbstractClientPlayer entity, PlayerData data, PlayerModel model, BodyPart part, float delta, float tickCounter) {
+        if (targetPet == null)
+            return;
+
         if (Math.random() < 0.005)
             targetPet.handleEntityEvent((byte) 18);
+
         HumanoidArm arm = part == BodyPart.LEFT_ARM ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
-        AnimationUtil.applyArmTransforms(model, arm,
-                -(Mth.lerp(-1f * (EntityUtil.getXRot(entity) - 90f) / 180f, 1f, 2f)), -0.6f,
-                0.3f + Mth.sin((System.currentTimeMillis() % 20000) / 60f) * 0.2f);
+
+        double targetHeight = posDif + (targetPet.getBbHeight() * 0.9);
+        double shoulderHeight = 1.1 * entity.getScale();
+        double heightDiff = targetHeight - shoulderHeight;
+
+        double dx = targetPet.getX() - entity.getX();
+        double dz = targetPet.getZ() - entity.getZ();
+        double horizontalDist = Math.max(0.35, Math.hypot(dx, dz));
+
+        float basePitch = (float) (-Math.PI / 2.0 - Math.atan2(heightDiff, horizontalDist));
+        basePitch = Math.clamp(basePitch, -2.2f, -0.45f);
+
+        float petWave = Mth.sin((System.currentTimeMillis() % 20000) / 60f);
+        float finalPitch = basePitch + (petWave * 0.14f);
+        float yaw = -0.35f + (petWave * 0.06f);
+        float roll = 0.08f;
+
+        AnimationUtil.applyArmTransforms(model, arm, finalPitch, yaw, roll);
         targetPet = null;
     }
 
