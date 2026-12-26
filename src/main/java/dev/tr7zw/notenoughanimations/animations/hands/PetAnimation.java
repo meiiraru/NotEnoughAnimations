@@ -44,7 +44,7 @@ public class PetAnimation extends BasicAnimation {
         Vec3 vec33 = vec3.add(vec32.x * d, vec32.y * d, vec32.z * d);
         AABB aABB = entity.getBoundingBox().expandTowards(vec32.scale(d)).inflate(1.0D, 1.0D, 1.0D);
         EntityHitResult entHit = ProjectileUtil.getEntityHitResult(entity, vec3, vec33, aABB, en -> (!en.isSpectator()), d);
-        if (entHit != null && (entHit.getEntity() instanceof LivingEntity)) {
+        if (entHit != null && (entHit.getEntity() instanceof LivingEntity) && (!NEABaseMod.config.huggingAnimation || entHit.getEntity().getType() != EntityTypes.PLAYER || !entHit.getEntity().isCrouching())) {
             Entity pet = entHit.getEntity();
             double dif = pet.getY() - entity.getY();
             if (Math.abs(dif) <= 1.0) { // Making sure they are about on the same height
@@ -72,9 +72,6 @@ public class PetAnimation extends BasicAnimation {
 
     @Override
     public void apply(AbstractClientPlayer entity, PlayerData data, PlayerModel model, BodyPart part, float delta, float tickCounter) {
-        if (targetPet == null)
-            return;
-
         if (Math.random() < 0.005)
             targetPet.handleEntityEvent((byte) 18);
 

@@ -13,6 +13,7 @@ import net.minecraft.client.model.player.*;
 /*import net.minecraft.client.model.*;
 *///? }
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -21,6 +22,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class HugAnimation extends BasicAnimation {
+
+    private float targetDistance = 0f;
 
     @Override
     public boolean isEnabled() {
@@ -42,7 +45,8 @@ public class HugAnimation extends BasicAnimation {
         if (entHit != null && (entHit.getEntity().getType() == EntityTypes.PLAYER)) {
             AbstractClientPlayer otherPlayer = (AbstractClientPlayer) entHit.getEntity();
             double dif = otherPlayer.getY() - entity.getY();
-            if (otherPlayer.isCrouching() && Math.abs(dif) < 0.3) { // Making sure they are about on the same height
+            if (otherPlayer.isCrouching() && Math.abs(dif) <= 1.0) { // Making sure they are about on the same height
+                targetDistance = entity.distanceTo(otherPlayer);
                 return true;
             }
         }
@@ -62,14 +66,21 @@ public class HugAnimation extends BasicAnimation {
     }
 
     @Override
-    public void apply(AbstractClientPlayer entity, PlayerData data, PlayerModel model, BodyPart part, float delta,
-            float tickCounter) {
-        if (part == BodyPart.LEFT_ARM) {
-            AnimationUtil.applyArmTransforms(model, HumanoidArm.LEFT, -1f, -0.2f, 0.3f);
-        }
-        if (part == BodyPart.RIGHT_ARM) {
-            AnimationUtil.applyArmTransforms(model, HumanoidArm.RIGHT, -1.5f, -0.2f, 0.3f);
-        }
+    public void apply(AbstractClientPlayer entity, PlayerData data, PlayerModel model, BodyPart part, float delta, float tickCounter) {
+        float baseX = -1.5f;
+        float baseY = Math.min(-1.2f + targetDistance, -0.2f);
+        float baseZ = 0.3f;
+
+        float xRot = Mth.DEG_TO_RAD * entity.getXRot();
+
+        float pitch = baseX + xRot;
+        float yaw = baseY * Mth.cos(xRot) - baseZ * Mth.sin(xRot);
+        float roll = baseY * Mth.sin(xRot) + baseZ * Mth.cos(xRot);
+
+        if (part == BodyPart.LEFT_ARM)
+            AnimationUtil.applyArmTransforms(model, HumanoidArm.LEFT, pitch, yaw, roll);
+        if (part == BodyPart.RIGHT_ARM)
+            AnimationUtil.applyArmTransforms(model, HumanoidArm.RIGHT, pitch, yaw, roll);
     }
 
 }
